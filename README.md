@@ -1,63 +1,48 @@
 # MultiVerse
 
-A simple, visual project management tool designed specifically for freelancers who juggle multiple projects and need instant awareness of what needs attention.
+> A visual project management tool designed for freelancers and independent professionals who need instant awareness of what needs attention.
 
-## The Problem This Solves
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+[![React](https://img.shields.io/badge/React-19.x-blue.svg)](https://reactjs.org/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5.8-blue.svg)](https://www.typescriptlang.org/)
+[![Tailwind CSS](https://img.shields.io/badge/Tailwind%20CSS-3.4-38B2AC.svg)](https://tailwindcss.com/)
 
-As a freelancer, you face:
-- **Attention allocation anxiety** - forgetting which projects need work
-- **Context switching overhead** - losing track of where you left off
-- **Complex tool fatigue** - traditional task managers create decision paralysis
-- **Time blindness** - not realizing how long since you worked on something
+## ✨ Features
 
-## The Solution
+### 🎯 **Zero-Click Awareness**
+- Visual health dashboard for all your projects
+- Color-coded project cards based on attention received
+- Smart auto-sorting keeps neglected projects visible
 
-**MultiVerse** works like a health dashboard for your projects:
-- 🔴 **Red cards**: Haven't touched in 7+ days (danger zone)
-- 🟡 **Yellow cards**: Worked on recently but needs check-in
-- 🟢 **Green cards**: Recently active and healthy
-- ⚪ **Gray cards**: On hold or completed
+### ⏱️ **Smart Time Tracking**
+- One-click work logging with customizable hours
+- Daily time tracking with undo functionality
+- Progress tracking against estimated hours
+- Complete work session history
 
-## Key Features
+### 🎨 **Modern Design**
+- Beautiful shadcn/ui component system
+- Dark/Light mode with system preference detection
+- Responsive design for desktop and mobile
+- Eye-friendly color palette
 
-### ✨ Zero-Click Awareness
-See all project health at a glance - no clicking needed to understand what needs attention.
+### 🏷️ **Flexible Organization**
+- Client vs Personal project separation
+- Priority levels (Critical, High, Medium, Low)
+- Custom tags for better categorization
+- Context notes for easy project switching
 
-### ⚡ One-Click Time Logging
-Simple "Worked on this today" button - no complex time tracking.
-
-### 🎯 Smart Auto-Sorting
-- Neglected projects automatically float to the top
-- Client projects get priority over personal ones
-- Visual health indicators guide your attention
-
-### 🧠 Context Switching Support
-- Quick notes on each project card
-- Remember where you left off
-- Reduce mental overhead when jumping between projects
-
-### 📱 Simple Interface
-- Clean, uncluttered design
-- Mobile-friendly responsive layout
-- No complex menus or overwhelming options
-
-## How to Use
-
-1. **Add your projects** - Use the "Add Project" button
-2. **Set project type** - Client work vs Personal projects
-3. **Add context notes** - Help your future self remember where you left off
-4. **Click "Worked on this today"** - Simple one-click logging
-5. **Watch the health indicators** - Projects change color based on attention received
-
-## Getting Started
+## 🚀 Quick Start
 
 ### Prerequisites
-- Node.js (v16 or higher)
+- Node.js 16.x or higher
 - npm or yarn
 
 ### Installation
+
 ```bash
-# Clone or download this project
+# Clone the repository
+git clone https://github.com/hoootan/multiverse.git
 cd multiverse
 
 # Install dependencies
@@ -67,53 +52,98 @@ npm install
 npm run dev
 ```
 
-Visit `http://localhost:5173` to see your MultiVerse.
+Visit `http://localhost:5173` to see your MultiVerse dashboard.
 
-### Build for Production
+### Building for Production
+
 ```bash
 npm run build
+npm run preview
 ```
 
-## Data Storage
+## 📱 Usage
 
-Projects are automatically saved to your browser's local storage. Your data stays private and local to your device.
+### Creating Projects
+1. Click **"New Project"** in the top-right corner
+2. Fill in project details (title, type, priority, etc.)
+3. Add tags and context notes to help you stay organized
+4. Set deadlines and estimated hours for better tracking
 
-## Project Types
+### Time Tracking
+- **Quick Log**: Click "Worked Today (1h)" for instant 1-hour logging
+- **Custom Hours**: Use the timer icon to log specific hours (0.5, 2, 4, etc.)
+- **Daily Overview**: See total hours worked today on each project
+- **Undo**: Remove today's work entries with one click
 
-### Client Projects
-- Higher priority in sorting
-- Include client name field
-- Perfect for tracking outsource work
+### Project Health
+Projects are automatically color-coded based on attention:
+- 🔴 **Critical**: Not worked on in 7+ days
+- 🟡 **Warning**: 3-7 days since last work
+- 🟢 **Healthy**: Worked on in the last 1-2 days
+- 🔵 **Active**: Currently being worked on
 
-### Personal Projects
-- Lower priority (won't compete with paying work)
-- Great for side projects and learning
+### Filtering & Sorting
+- Filter by **All Projects**, **Client Work**, or **Personal**
+- Projects automatically sort by priority, type, and neglect level
+- Stable sorting maintains predictable order
 
-## Why This Approach Works
+## 🛠️ Technology Stack
 
-Traditional task management fails for freelancers because:
-1. **Too much granularity** - Creates decision fatigue
-2. **Too many features** - Overwhelming when you just need awareness
-3. **Not visual enough** - Doesn't communicate urgency at a glance
+- **Frontend**: React 19 + TypeScript
+- **Styling**: Tailwind CSS + shadcn/ui
+- **Build Tool**: Vite
+- **Icons**: Lucide React
+- **Storage**: Browser localStorage
+- **State Management**: React hooks
 
-MultiVerse focuses on the **one thing that matters most**: **Which project needs your attention right now?**
+## 🎨 Design Philosophy
 
-## Tech Stack
+MultiVerse focuses on **visual project awareness** rather than complex task management:
 
-- **React** - Modern UI framework
-- **TypeScript** - Type safety and better development experience
-- **Tailwind CSS** - Utility-first styling for rapid development
-- **Vite** - Fast development server and build tool
-- **Heroicons** - Clean, consistent icons
+- **Immediate feedback** over detailed planning
+- **Visual health indicators** over numerical metrics  
+- **One-click interactions** over multi-step workflows
+- **Gentle guidance** over rigid structure
 
-## Future Enhancements
+Perfect for freelancers who need to see the big picture without getting lost in task minutiae.
 
-- Export/backup functionality
-- Simple analytics (time spent trends)
-- Deadline proximity warnings
-- Mobile app version
-- Sync across devices
+## 📊 Project Structure
+
+```
+src/
+├── components/           # Reusable UI components
+│   ├── ui/              # shadcn/ui base components
+│   ├── ProjectCard.tsx
+│   ├── ProjectForm.tsx
+│   ├── ThemeToggle.tsx
+│   └── WorkLogDialog.tsx
+├── hooks/               # Custom React hooks
+│   └── use-theme.tsx    # Theme management
+├── lib/                 # Utility libraries
+│   └── utils.ts         # Component utilities
+├── types.ts             # TypeScript definitions
+├── App.tsx              # Main application
+└── main.tsx            # Application entry point
+```
+
+## 🤝 Contributing
+
+1. Fork the repository
+2. Create your feature branch (`git checkout -b feature/amazing-feature`)
+3. Commit your changes (`git commit -m 'Add some amazing feature'`)
+4. Push to the branch (`git push origin feature/amazing-feature`)
+5. Open a Pull Request
+
+## 📝 License
+
+This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+
+## 🙏 Acknowledgments
+
+- [shadcn/ui](https://ui.shadcn.com/) for the beautiful component system
+- [Lucide](https://lucide.dev/) for the icon library
+- [Tailwind CSS](https://tailwindcss.com/) for the styling framework
 
 ---
 
-Built for freelancers who need **simple, visual project awareness** without the complexity of traditional project management tools.
+**Built for freelancers who need simple, visual project awareness** 🎯

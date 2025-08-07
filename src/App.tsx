@@ -1,8 +1,11 @@
 import { useState, useEffect } from 'react';
-import type { Project } from './types.js';
+import type { Project } from '@/types.js';
 import ProjectCard from './components/ProjectCard';
 import ProjectForm from './components/ProjectForm';
-import { PlusIcon } from '@heroicons/react/24/outline';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
+import { Plus, Filter, TrendingUp, Users, User, AlertTriangle } from 'lucide-react';
+import { ThemeToggleButton } from './components/ThemeToggle';
 
 const STORAGE_KEY = 'project-pulse-data';
 
@@ -16,11 +19,22 @@ function App() {
     const saved = localStorage.getItem(STORAGE_KEY);
     if (saved) {
       const parsed = JSON.parse(saved);
-      setProjects(parsed.map((p: any) => ({
+      setProjects(parsed.map((p: any, index: number) => ({
         ...p,
         lastWorked: p.lastWorked ? new Date(p.lastWorked) : undefined,
         createdAt: new Date(p.createdAt),
         deadline: p.deadline ? new Date(p.deadline) : undefined,
+        // Add default values for new fields
+        progress: p.progress || 0,
+        priority: p.priority || 'medium',
+        tags: p.tags || [],
+        completedHours: p.completedHours || 0,
+        workSessions: p.workSessions ? p.workSessions.map((ws: any) => ({
+          ...ws,
+          date: new Date(ws.date)
+        })) : [],
+        todayHours: p.todayHours || 0,
+        sortOrder: p.sortOrder || index,
       })));
     }
   }, []);
@@ -37,6 +51,13 @@ function App() {
       ...project,
       id: Date.now().toString(),
       createdAt: new Date(),
+      progress: project.progress || 0,
+      priority: project.priority || 'medium',
+      tags: project.tags || [],
+      completedHours: project.completedHours || 0,
+      workSessions: [],
+      todayHours: 0,
+      sortOrder: projects.length,
     };
     setProjects(prev => [...prev, newProject]);
     setShowAddForm(false);
@@ -50,10 +71,68 @@ function App() {
     setProjects(prev => prev.filter(p => p.id !== id));
   };
 
-  const logWork = (id: string) => {
-    setProjects(prev => prev.map(p => 
-      p.id === id ? { ...p, lastWorked: new Date() } : p
-    ));
+  const logWork = (id: string, hours: number = 1) => {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    
+    setProjects(prev => prev.map(p => {
+      if (p.id !== id) return p;
+      
+      const newSession = {
+        id: Date.now().toString(),
+        projectId: id,
+        date: new Date(),
+        hours,
+      };
+      
+      const updatedSessions = [...(p.workSessions || []), newSession];
+      const todaysSessions = updatedSessions.filter(session => {
+        const sessionDate = new Date(session.date);
+        sessionDate.setHours(0, 0, 0, 0);
+        return sessionDate.getTime() === today.getTime();
+      });
+      
+      const todayHours = todaysSessions.reduce((sum, session) => sum + (session.hours || 0), 0);
+      const totalCompletedHours = updatedSessions.reduce((sum, session) => sum + (session.hours || 0), 0);
+      
+      return {
+        ...p,
+        lastWorked: new Date(),
+        workSessions: updatedSessions,
+        todayHours,
+        completedHours: totalCompletedHours,
+      };
+    }));
+  };
+
+  const undoTodaysWork = (id: string) => {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    
+    setProjects(prev => prev.map(p => {
+      if (p.id !== id) return p;
+      
+      const updatedSessions = (p.workSessions || []).filter(session => {
+        const sessionDate = new Date(session.date);
+        sessionDate.setHours(0, 0, 0, 0);
+        return sessionDate.getTime() !== today.getTime();
+      });
+      
+      const totalCompletedHours = updatedSessions.reduce((sum, session) => sum + (session.hours || 0), 0);
+      
+      // Find the most recent work date
+      const lastWorked = updatedSessions.length > 0 
+        ? new Date(Math.max(...updatedSessions.map(s => s.date.getTime())))
+        : undefined;
+      
+      return {
+        ...p,
+        lastWorked,
+        workSessions: updatedSessions,
+        todayHours: 0,
+        completedHours: totalCompletedHours,
+      };
+    }));
   };
 
   const filteredProjects = projects.filter(p => {
@@ -61,74 +140,157 @@ function App() {
     return p.status === 'active' && p.type === filter;
   });
 
-  // Sort projects by urgency (neglected projects first)
+  // Enhanced stable sorting algorithm
   const sortedProjects = [...filteredProjects].sort((a, b) => {
     const daysSinceA = a.lastWorked ? Math.floor((Date.now() - a.lastWorked.getTime()) / (1000 * 60 * 60 * 24)) : 999;
     const daysSinceB = b.lastWorked ? Math.floor((Date.now() - b.lastWorked.getTime()) / (1000 * 60 * 60 * 24)) : 999;
     
-    // Priority: client > personal, then by days since last worked
+    // Priority sorting: critical > high > medium > low
+    const priorityOrder = { critical: 4, high: 3, medium: 2, low: 1 };
+    const priorityDiff = priorityOrder[b.priority] - priorityOrder[a.priority];
+    if (priorityDiff !== 0) return priorityDiff;
+    
+    // Then client projects first
     if (a.type !== b.type) {
       return a.type === 'client' ? -1 : 1;
     }
     
-    return daysSinceB - daysSinceA;
+    // Then by neglect level, but with more stable buckets
+    const getNectBucket = (days: number) => {
+      if (days > 7) return 4; // Very neglected
+      if (days > 3) return 3; // Neglected
+      if (days > 1) return 2; // Needs attention
+      if (days === 1) return 1; // Recent
+      return 0; // Today
+    };
+    
+    const bucketA = getNectBucket(daysSinceA);
+    const bucketB = getNectBucket(daysSinceB);
+    
+    if (bucketA !== bucketB) {
+      return bucketB - bucketA; // Higher neglect bucket first
+    }
+    
+    // Within same bucket, maintain original order (stable sort)
+    return (a.sortOrder || 0) - (b.sortOrder || 0);
   });
 
+  // Statistics
+  const stats = {
+    total: filteredProjects.length,
+    critical: filteredProjects.filter(p => {
+      const daysSince = p.lastWorked ? Math.floor((Date.now() - p.lastWorked.getTime()) / (1000 * 60 * 60 * 24)) : 999;
+      return !p.lastWorked || daysSince > 7;
+    }).length,
+    client: filteredProjects.filter(p => p.type === 'client').length,
+    personal: filteredProjects.filter(p => p.type === 'personal').length,
+  };
+
   return (
-    <div className="min-h-screen bg-gray-50 p-4">
-      <div className="max-w-7xl mx-auto">
+    <div className="min-h-screen bg-background">
+      <div className="container mx-auto px-4 py-8 max-w-7xl">
         {/* Header */}
         <div className="mb-8">
-          <h1 className="text-3xl font-bold text-gray-900 mb-2">MultiVerse</h1>
-          <p className="text-gray-600">Keep track of all your projects at a glance</p>
+          <div className="flex items-center justify-between mb-4">
+            <div>
+              <h1 className="text-4xl font-bold tracking-tight mb-2">MultiVerse</h1>
+              <p className="text-lg text-muted-foreground">
+                Visual project management for focused freelancers
+              </p>
+            </div>
+            <div className="flex items-center gap-3">
+              <ThemeToggleButton />
+              <Button
+                onClick={() => setShowAddForm(true)}
+                size="lg"
+                className="gap-2"
+              >
+                <Plus className="h-5 w-5" />
+                New Project
+              </Button>
+            </div>
+          </div>
+
+          {/* Stats Cards */}
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+            <Card>
+              <CardContent className="p-4 text-center">
+                <div className="text-2xl font-bold">{stats.total}</div>
+                <div className="text-sm text-muted-foreground">Active Projects</div>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardContent className="p-4 text-center">
+                <div className="text-2xl font-bold text-destructive">{stats.critical}</div>
+                <div className="text-sm text-muted-foreground">Need Attention</div>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardContent className="p-4 text-center">
+                <div className="text-2xl font-bold text-purple-600">{stats.client}</div>
+                <div className="text-sm text-muted-foreground">Client Work</div>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardContent className="p-4 text-center">
+                <div className="text-2xl font-bold text-blue-600">{stats.personal}</div>
+                <div className="text-sm text-muted-foreground">Personal</div>
+              </CardContent>
+            </Card>
+          </div>
         </div>
 
-        {/* Controls */}
-        <div className="flex flex-col sm:flex-row gap-4 mb-6">
+        {/* Filter Controls */}
+        <div className="flex flex-col sm:flex-row gap-4 mb-8">
           <div className="flex gap-2">
-            <button
+            <Button
+              variant={filter === 'all' ? 'default' : 'outline'}
               onClick={() => setFilter('all')}
-              className={`px-4 py-2 rounded-lg font-medium ${
-                filter === 'all' 
-                  ? 'bg-blue-600 text-white' 
-                  : 'bg-white text-gray-700 hover:bg-gray-50'
-              }`}
+              className="gap-2"
             >
+              <Filter className="h-4 w-4" />
               All Projects
-            </button>
-            <button
+            </Button>
+            <Button
+              variant={filter === 'client' ? 'default' : 'outline'}
               onClick={() => setFilter('client')}
-              className={`px-4 py-2 rounded-lg font-medium ${
-                filter === 'client' 
-                  ? 'bg-blue-600 text-white' 
-                  : 'bg-white text-gray-700 hover:bg-gray-50'
-              }`}
+              className="gap-2"
             >
+              <Users className="h-4 w-4" />
               Client Work
-            </button>
-            <button
+            </Button>
+            <Button
+              variant={filter === 'personal' ? 'default' : 'outline'}
               onClick={() => setFilter('personal')}
-              className={`px-4 py-2 rounded-lg font-medium ${
-                filter === 'personal' 
-                  ? 'bg-blue-600 text-white' 
-                  : 'bg-white text-gray-700 hover:bg-gray-50'
-              }`}
+              className="gap-2"
             >
+              <User className="h-4 w-4" />
               Personal
-            </button>
+            </Button>
           </div>
-          
-          <button
-            onClick={() => setShowAddForm(true)}
-            className="flex items-center gap-2 px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 font-medium"
-          >
-            <PlusIcon className="w-5 h-5" />
-            Add Project
-          </button>
         </div>
+
+        {/* Critical Projects Alert */}
+        {stats.critical > 0 && (
+          <Card className="mb-6 border-destructive/50 bg-destructive/5">
+            <CardContent className="p-4">
+              <div className="flex items-center gap-3">
+                <AlertTriangle className="h-5 w-5 text-destructive" />
+                <div>
+                  <p className="font-semibold text-destructive">
+                    {stats.critical} project{stats.critical !== 1 ? 's' : ''} need{stats.critical === 1 ? 's' : ''} immediate attention
+                  </p>
+                  <p className="text-sm text-muted-foreground">
+                    These projects haven't been worked on recently and may require urgent focus.
+                  </p>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        )}
 
         {/* Project Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6 items-start">
           {sortedProjects.map(project => (
             <ProjectCard
               key={project.id}
@@ -136,23 +298,35 @@ function App() {
               onUpdate={updateProject}
               onDelete={deleteProject}
               onLogWork={logWork}
+              onUndoWork={undoTodaysWork}
             />
           ))}
         </div>
 
+        {/* Empty State */}
         {sortedProjects.length === 0 && (
-          <div className="text-center py-12">
-            <p className="text-gray-500 text-lg mb-4">No active projects found</p>
-            <button
-              onClick={() => setShowAddForm(true)}
-              className="px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 font-medium"
-            >
-              Create Your First Project
-            </button>
-          </div>
+          <Card className="text-center py-12">
+            <CardContent className="space-y-4">
+              <TrendingUp className="h-12 w-12 mx-auto text-muted-foreground/50" />
+              <div>
+                <h3 className="text-lg font-semibold mb-2">No active projects found</h3>
+                <p className="text-muted-foreground mb-6">
+                  Get started by creating your first project to track your work.
+                </p>
+                <Button
+                  onClick={() => setShowAddForm(true)}
+                  size="lg"
+                  className="gap-2"
+                >
+                  <Plus className="h-5 w-5" />
+                  Create Your First Project
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
         )}
 
-        {/* Add Project Form Modal */}
+        {/* Add Project Modal */}
         {showAddForm && (
           <ProjectForm
             onSubmit={addProject}
